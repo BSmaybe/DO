@@ -40,6 +40,32 @@ async def create_office(payload: schemas.OfficeCreate) -> schemas.Office:
     return store.create_office(payload)
 
 
+@app.patch(
+    "/offices/{office_id}",
+    response_model=schemas.Office,
+    dependencies=[Depends(require_admin)],
+)
+async def update_office(office_id: int, payload: schemas.OfficeUpdate) -> schemas.Office:
+    try:
+        return store.update_office(office_id, payload)
+    except KeyError:
+        raise HTTPException(status_code=404, detail="Office not found")
+
+
+@app.delete(
+    "/offices/{office_id}",
+    status_code=status.HTTP_204_NO_CONTENT,
+    dependencies=[Depends(require_admin)],
+)
+async def delete_office(office_id: int) -> None:
+    try:
+        store.delete_office(office_id)
+    except KeyError:
+        raise HTTPException(status_code=404, detail="Office not found")
+    except ValueError as exc:
+        raise HTTPException(status_code=409, detail=str(exc))
+
+
 @app.get("/floors", response_model=list[schemas.Floor])
 async def list_floors(office_id: Optional[int] = Query(default=None)) -> list[schemas.Floor]:
     return store.list_floors(office_id)
@@ -56,6 +82,32 @@ async def create_floor(payload: schemas.FloorCreate) -> schemas.Floor:
         return store.create_floor(payload)
     except KeyError:
         raise HTTPException(status_code=404, detail="Office not found")
+
+
+@app.patch(
+    "/floors/{floor_id}",
+    response_model=schemas.Floor,
+    dependencies=[Depends(require_admin)],
+)
+async def update_floor(floor_id: int, payload: schemas.FloorUpdate) -> schemas.Floor:
+    try:
+        return store.update_floor(floor_id, payload)
+    except KeyError:
+        raise HTTPException(status_code=404, detail="Floor not found")
+
+
+@app.delete(
+    "/floors/{floor_id}",
+    status_code=status.HTTP_204_NO_CONTENT,
+    dependencies=[Depends(require_admin)],
+)
+async def delete_floor(floor_id: int) -> None:
+    try:
+        store.delete_floor(floor_id)
+    except KeyError:
+        raise HTTPException(status_code=404, detail="Floor not found")
+    except ValueError as exc:
+        raise HTTPException(status_code=409, detail=str(exc))
 
 
 @app.get("/desks", response_model=list[schemas.Desk])
@@ -75,6 +127,31 @@ async def create_desk(payload: schemas.DeskCreate) -> schemas.Desk:
     except KeyError:
         raise HTTPException(status_code=404, detail="Floor not found")
 
+
+@app.patch(
+    "/desks/{desk_id}",
+    response_model=schemas.Desk,
+    dependencies=[Depends(require_admin)],
+)
+async def update_desk(desk_id: int, payload: schemas.DeskUpdate) -> schemas.Desk:
+    try:
+        return store.update_desk(desk_id, payload)
+    except KeyError:
+        raise HTTPException(status_code=404, detail="Desk not found")
+
+
+@app.delete(
+    "/desks/{desk_id}",
+    status_code=status.HTTP_204_NO_CONTENT,
+    dependencies=[Depends(require_admin)],
+)
+async def delete_desk(desk_id: int) -> None:
+    try:
+        store.delete_desk(desk_id)
+    except KeyError:
+        raise HTTPException(status_code=404, detail="Desk not found")
+    except ValueError as exc:
+        raise HTTPException(status_code=409, detail=str(exc))
 
 @app.get("/availability", response_model=schemas.AvailabilityResponse)
 async def check_availability(

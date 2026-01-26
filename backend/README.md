@@ -34,7 +34,15 @@ curl -X POST http://localhost:8000/desks \
   -H 'X-Role: admin' \
   -d '{"floor_id": 1, "label": "A-01", "type": "flex"}'
 
+curl -X PATCH http://localhost:8000/desks/1 \
+  -H 'Content-Type: application/json' \
+  -H 'X-Role: admin' \
+  -d '{"type": "fixed", "assigned_to": "ivan"}'
+
 curl -X POST http://localhost:8000/reservations \
   -H 'Content-Type: application/json' \
   -d '{"desk_id": 1, "user_id": "ivan", "reservation_date": "2024-08-01", "start_time": "09:00", "end_time": "18:00"}'
+
+curl -X DELETE http://localhost:8000/desks/1 \
+  -H 'X-Role: admin'
 ```
