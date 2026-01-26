@@ -19,10 +19,12 @@ class Storage:
     _floor_id: int = 0
     _desk_id: int = 0
     _reservation_id: int = 0
+    _policy_id: int = 0
     offices: Dict[int, schemas.Office] = field(default_factory=dict)
     floors: Dict[int, schemas.Floor] = field(default_factory=dict)
     desks: Dict[int, schemas.Desk] = field(default_factory=dict)
     reservations: Dict[int, schemas.Reservation] = field(default_factory=dict)
+    policies: Dict[int, schemas.Policy] = field(default_factory=dict)
     reservations_by_desk: Dict[int, List[int]] = field(default_factory=lambda: defaultdict(list))
     lock: Lock = field(default_factory=Lock)
 
@@ -218,3 +220,47 @@ class Storage:
             reservation = reservation.model_copy(update={"status": "cancelled"})
             self.reservations[reservation_id] = reservation
             return reservation
+
+    def _validate_policy(self, payload: schemas.PolicyBase) -> None:
+        if payload.min_days_ahead > payload.max_days_ahead:
+            raise ValueError("Min days ahead must not exceed max days ahead.")
+        if payload.min_duration_minutes > payload.max_duration_minutes:
+            raise ValueError("Min duration must not exceed max duration.")
+
+    def create_policy(self, payload: schemas.PolicyCreate) -> schemas.Policy:
+        with self.lock:
+            if payload.office_id is not None and payload.office_id not in self.offices:
+                raise KeyError("office")
+            self._validate_policy(payload)
+            policy_id = self._next_id("_policy_id")
+            policy = schemas.Policy(id=policy_id, **payload.model_dump())
+            self.policies[policy_id] = policy
+            return policy
+
+    def list_policies(self, office_id: Optional[int] = None) -> List[schemas.Policy]:
+        policies = list(self.policies.values())
+        if office_id is None:
+            return policies
+        return [policy for policy in policies if policy.office_id in (None, office_id)]
+
+    def update_policy(self, policy_id: int, payload: schemas.PolicyUpdate) -> schemas.Policy:
+        with self.lock:
+            policy = self.policies.get(policy_id)
+            if policy is None:
+                raise KeyError("policy")
+            update_data = payload.model_dump(exclude_unset=True)
+            if not update_data:
+                return policy
+            office_id = update_data.get("office_id", policy.office_id)
+            if office_id is not None and office_id not in self.offices:
+                raise KeyError("office")
+            merged = policy.model_copy(update=update_data)
+            self._validate_policy(merged)
+            self.policies[policy_id] = merged
+            return merged
+
+    def delete_policy(self, policy_id: int) -> None:
+        with self.lock:
+            if policy_id not in self.policies:
+                raise KeyError("policy")
+            del self.policies[policy_id]

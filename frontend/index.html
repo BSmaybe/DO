@@ -53,6 +53,23 @@
       </section>
 
       <section class="panel">
+        <h2>Правила бронирования</h2>
+        <p class="subtitle">Отображаются политики для выбранного офиса.</p>
+        <div id="policy-empty" class="empty">Выберите офис, чтобы увидеть правила бронирования.</div>
+        <div id="policy-list" class="policy-list hidden"></div>
+      </section>
+
+      <section class="panel">
+        <h2>Карта этажа</h2>
+        <p class="subtitle">Визуальный прототип схемы размещения рабочих мест.</p>
+        <div id="floor-plan-placeholder" class="empty">Выберите этаж для отображения плана.</div>
+        <figure id="floor-plan-figure" class="floor-plan hidden">
+          <img id="floor-plan-image" alt="План этажа" />
+          <figcaption id="floor-plan-caption"></figcaption>
+        </figure>
+      </section>
+
+      <section class="panel">
         <div class="panel-header">
           <h2>Рабочие места</h2>
           <button id="refresh" class="button secondary">Обновить доступность</button>

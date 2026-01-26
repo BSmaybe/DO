@@ -73,6 +73,10 @@ body {
   gap: 12px;
 }
 
+.hidden {
+  display: none;
+}
+
 .grid {
   display: grid;
   gap: 16px;
@@ -102,6 +106,53 @@ body {
   gap: 16px;
   grid-template-columns: repeat(auto-fit, minmax(230px, 1fr));
   margin-top: 16px;
+}
+
+.floor-plan {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  margin: 0;
+}
+
+.floor-plan img {
+  width: 100%;
+  border-radius: 14px;
+  border: 1px solid var(--border);
+  object-fit: cover;
+  max-height: 380px;
+}
+
+.floor-plan figcaption {
+  font-size: 13px;
+  color: var(--muted);
+}
+
+.policy-list {
+  display: grid;
+  gap: 12px;
+  margin-top: 12px;
+}
+
+.policy-card {
+  border-radius: 12px;
+  border: 1px solid var(--border);
+  background: #f8fafc;
+  padding: 12px 14px;
+  display: grid;
+  gap: 8px;
+}
+
+.policy-card h3 {
+  margin: 0;
+  font-size: 16px;
+}
+
+.policy-details {
+  display: grid;
+  gap: 6px;
+  font-size: 13px;
+  color: var(--muted);
 }
 
 .desk-card {

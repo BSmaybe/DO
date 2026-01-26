@@ -208,3 +208,51 @@ async def cancel_reservation(reservation_id: int) -> schemas.Reservation:
         return store.cancel_reservation(reservation_id)
     except KeyError:
         raise HTTPException(status_code=404, detail="Reservation not found")
+
+
+@app.get("/policies", response_model=list[schemas.Policy])
+async def list_policies(office_id: Optional[int] = Query(default=None)) -> list[schemas.Policy]:
+    return store.list_policies(office_id)
+
+
+@app.post(
+    "/policies",
+    response_model=schemas.Policy,
+    status_code=status.HTTP_201_CREATED,
+    dependencies=[Depends(require_admin)],
+)
+async def create_policy(payload: schemas.PolicyCreate) -> schemas.Policy:
+    try:
+        return store.create_policy(payload)
+    except KeyError:
+        raise HTTPException(status_code=404, detail="Office not found")
+    except ValueError as exc:
+        raise HTTPException(status_code=409, detail=str(exc))
+
+
+@app.patch(
+    "/policies/{policy_id}",
+    response_model=schemas.Policy,
+    dependencies=[Depends(require_admin)],
+)
+async def update_policy(policy_id: int, payload: schemas.PolicyUpdate) -> schemas.Policy:
+    try:
+        return store.update_policy(policy_id, payload)
+    except KeyError as exc:
+        if exc.args and exc.args[0] == "office":
+            raise HTTPException(status_code=404, detail="Office not found")
+        raise HTTPException(status_code=404, detail="Policy not found")
+    except ValueError as exc:
+        raise HTTPException(status_code=409, detail=str(exc))
+
+
+@app.delete(
+    "/policies/{policy_id}",
+    status_code=status.HTTP_204_NO_CONTENT,
+    dependencies=[Depends(require_admin)],
+)
+async def delete_policy(policy_id: int) -> None:
+    try:
+        store.delete_policy(policy_id)
+    except KeyError:
+        raise HTTPException(status_code=404, detail="Policy not found")
