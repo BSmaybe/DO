@@ -4,12 +4,20 @@ from datetime import date, time
 from typing import Optional
 
 from fastapi import Depends, FastAPI, Header, HTTPException, Query, status
+from fastapi.middleware.cors import CORSMiddleware
 
 from . import schemas
 from .storage import Storage
 
 app = FastAPI(title="Desk Booking API", version="0.1.0")
 store = Storage()
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=["*"],
+    allow_credentials=True,
+    allow_methods=["*"],
+    allow_headers=["*"],
+)
 
 
 def require_admin(x_role: Optional[str] = Header(default=None)) -> None:
@@ -126,6 +134,8 @@ async def create_desk(payload: schemas.DeskCreate) -> schemas.Desk:
         return store.create_desk(payload)
     except KeyError:
         raise HTTPException(status_code=404, detail="Floor not found")
+    except ValueError as exc:
+        raise HTTPException(status_code=409, detail=str(exc))
 
 
 @app.patch(
@@ -138,6 +148,8 @@ async def update_desk(desk_id: int, payload: schemas.DeskUpdate) -> schemas.Desk
         return store.update_desk(desk_id, payload)
     except KeyError:
         raise HTTPException(status_code=404, detail="Desk not found")
+    except ValueError as exc:
+        raise HTTPException(status_code=409, detail=str(exc))
 
 
 @app.delete(
@@ -152,6 +164,7 @@ async def delete_desk(desk_id: int) -> None:
         raise HTTPException(status_code=404, detail="Desk not found")
     except ValueError as exc:
         raise HTTPException(status_code=409, detail=str(exc))
+
 
 @app.get("/availability", response_model=schemas.AvailabilityResponse)
 async def check_availability(

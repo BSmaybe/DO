@@ -100,8 +100,13 @@ class Storage:
         with self.lock:
             if payload.floor_id not in self.floors:
                 raise KeyError("floor")
+            if payload.type == "fixed" and not payload.assigned_to:
+                raise ValueError("Fixed desks must have an assigned employee.")
             desk_id = self._next_id("_desk_id")
-            desk = schemas.Desk(id=desk_id, **payload.model_dump())
+            desk_data = payload.model_dump()
+            if desk_data.get("type") == "flex":
+                desk_data["assigned_to"] = None
+            desk = schemas.Desk(id=desk_id, **desk_data)
             self.desks[desk_id] = desk
             return desk
 
@@ -119,6 +124,12 @@ class Storage:
             update_data = payload.model_dump(exclude_unset=True)
             if not update_data:
                 return desk
+            next_type = update_data.get("type", desk.type)
+            next_assigned = update_data.get("assigned_to", desk.assigned_to)
+            if next_type == "fixed" and not next_assigned:
+                raise ValueError("Fixed desks must have an assigned employee.")
+            if next_type == "flex":
+                update_data["assigned_to"] = None
             desk = desk.model_copy(update=update_data)
             self.desks[desk_id] = desk
             return desk
@@ -147,6 +158,11 @@ class Storage:
         user_id: Optional[str] = None,
     ) -> schemas.AvailabilityResponse:
         desk = self.get_desk(desk_id)
+        if desk.type == "fixed" and not desk.assigned_to:
+            return schemas.AvailabilityResponse(
+                available=False,
+                reason="Desk is fixed but has no assigned employee.",
+            )
         if desk.type == "fixed" and desk.assigned_to and desk.assigned_to != user_id:
             return schemas.AvailabilityResponse(
                 available=False,

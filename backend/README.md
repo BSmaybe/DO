@@ -11,10 +11,13 @@ pip install -r requirements.txt
 uvicorn app.main:app --reload
 ```
 
+API разрешает CORS для локальной разработки фронтенда.
+
 ## Роли
 
 - Для операций создания офисов/этажей/мест требуется заголовок `X-Role: admin`.
 - Бронирование доступно всем пользователям.
+- Для рабочих мест с типом `fixed` обязательно указывать `assigned_to`.
 
 ## Примеры запросов
 
@@ -27,17 +30,17 @@ curl -X POST http://localhost:8000/offices \
 curl -X POST http://localhost:8000/floors \
   -H 'Content-Type: application/json' \
   -H 'X-Role: admin' \
-  -d '{"office_id": 1, "name": "1 этаж"}'
+  -d '{"office_id": 1, "name": "1 этаж", "plan_url": "https://cdn.example.com/floor-1.png"}'
 
 curl -X POST http://localhost:8000/desks \
   -H 'Content-Type: application/json' \
   -H 'X-Role: admin' \
-  -d '{"floor_id": 1, "label": "A-01", "type": "flex"}'
+  -d '{"floor_id": 1, "label": "A-01", "type": "flex", "zone": "Open Space"}'
 
 curl -X PATCH http://localhost:8000/desks/1 \
   -H 'Content-Type: application/json' \
   -H 'X-Role: admin' \
-  -d '{"type": "fixed", "assigned_to": "ivan"}'
+  -d '{"type": "fixed", "assigned_to": "ivan", "zone": "Team Alpha"}'
 
 curl -X POST http://localhost:8000/reservations \
   -H 'Content-Type: application/json' \
