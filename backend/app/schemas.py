@@ -44,9 +44,12 @@ class OfficeUpdate(BaseModel):
 class FloorBase(BaseModel):
     office_id: PositiveInt
     name: str = Field(..., min_length=1, max_length=120)
+    plan_url: Optional[str] = Field(None, max_length=500)
 
     def model_post_init(self, __context: object) -> None:
         self.name = _strip(self.name) or ""
+        if self.plan_url is not None:
+            self.plan_url = _strip(self.plan_url) or None
 
 
 class FloorCreate(FloorBase):
@@ -59,10 +62,13 @@ class Floor(FloorBase):
 
 class FloorUpdate(BaseModel):
     name: Optional[str] = Field(None, min_length=1, max_length=120)
+    plan_url: Optional[str] = Field(None, max_length=500)
 
     def model_post_init(self, __context: object) -> None:
         if self.name is not None:
             self.name = _strip(self.name) or ""
+        if self.plan_url is not None:
+            self.plan_url = _strip(self.plan_url) or None
 
 
 class DeskBase(BaseModel):
@@ -70,11 +76,14 @@ class DeskBase(BaseModel):
     label: str = Field(..., min_length=1, max_length=40)
     type: str = Field("flex", pattern="^(flex|fixed)$")
     assigned_to: Optional[str] = Field(None, max_length=120)
+    zone: Optional[str] = Field(None, max_length=120)
 
     def model_post_init(self, __context: object) -> None:
         self.label = _strip(self.label) or ""
         if self.assigned_to is not None:
-            self.assigned_to = _strip(self.assigned_to)
+            self.assigned_to = _strip(self.assigned_to) or None
+        if self.zone is not None:
+            self.zone = _strip(self.zone) or None
 
 
 class DeskCreate(DeskBase):
@@ -89,12 +98,15 @@ class DeskUpdate(BaseModel):
     label: Optional[str] = Field(None, min_length=1, max_length=40)
     type: Optional[str] = Field(None, pattern="^(flex|fixed)$")
     assigned_to: Optional[str] = Field(None, max_length=120)
+    zone: Optional[str] = Field(None, max_length=120)
 
     def model_post_init(self, __context: object) -> None:
         if self.label is not None:
             self.label = _strip(self.label) or ""
         if self.assigned_to is not None:
-            self.assigned_to = _strip(self.assigned_to)
+            self.assigned_to = _strip(self.assigned_to) or None
+        if self.zone is not None:
+            self.zone = _strip(self.zone) or None
 
 
 class ReservationBase(BaseModel):
