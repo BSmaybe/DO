@@ -11,7 +11,8 @@ pip install -r requirements.txt
 uvicorn app.main:app --reload
 ```
 
-API разрешает CORS для локальной разработки фронтенда.
+API разрешает CORS для локальной разработки фронтенда. Добавлены политики бронирования, которые можно
+привязать к офису и отобразить во фронтенде.
 
 ## Роли
 
@@ -45,6 +46,11 @@ curl -X PATCH http://localhost:8000/desks/1 \
 curl -X POST http://localhost:8000/reservations \
   -H 'Content-Type: application/json' \
   -d '{"desk_id": 1, "user_id": "ivan", "reservation_date": "2024-08-01", "start_time": "09:00", "end_time": "18:00"}'
+
+curl -X POST http://localhost:8000/policies \
+  -H 'Content-Type: application/json' \
+  -H 'X-Role: admin' \
+  -d '{"name": "Правила HQ", "office_id": 1, "min_days_ahead": 0, "max_days_ahead": 14, "min_duration_minutes": 60, "max_duration_minutes": 540, "no_show_timeout_minutes": 20}'
 
 curl -X DELETE http://localhost:8000/desks/1 \
   -H 'X-Role: admin'

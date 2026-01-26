@@ -134,5 +134,40 @@ class AvailabilityResponse(BaseModel):
     reason: Optional[str] = None
 
 
+class PolicyBase(BaseModel):
+    name: str = Field(..., min_length=1, max_length=120)
+    office_id: Optional[PositiveInt] = None
+    min_days_ahead: int = Field(0, ge=0, le=365)
+    max_days_ahead: int = Field(30, ge=0, le=365)
+    min_duration_minutes: int = Field(30, ge=15, le=1440)
+    max_duration_minutes: int = Field(480, ge=15, le=1440)
+    no_show_timeout_minutes: int = Field(15, ge=0, le=120)
+
+    def model_post_init(self, __context: object) -> None:
+        self.name = _strip(self.name) or ""
+
+
+class PolicyCreate(PolicyBase):
+    pass
+
+
+class Policy(PolicyBase):
+    id: PositiveInt
+
+
+class PolicyUpdate(BaseModel):
+    name: Optional[str] = Field(None, min_length=1, max_length=120)
+    office_id: Optional[PositiveInt] = None
+    min_days_ahead: Optional[int] = Field(None, ge=0, le=365)
+    max_days_ahead: Optional[int] = Field(None, ge=0, le=365)
+    min_duration_minutes: Optional[int] = Field(None, ge=15, le=1440)
+    max_duration_minutes: Optional[int] = Field(None, ge=15, le=1440)
+    no_show_timeout_minutes: Optional[int] = Field(None, ge=0, le=120)
+
+    def model_post_init(self, __context: object) -> None:
+        if self.name is not None:
+            self.name = _strip(self.name) or ""
+
+
 class Message(BaseModel):
     message: str

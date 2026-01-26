@@ -6,6 +6,12 @@ const desksContainer = document.getElementById("desks");
 const messages = document.getElementById("messages");
 const refreshButton = document.getElementById("refresh");
 const apiStatus = document.getElementById("api-status");
+const policyList = document.getElementById("policy-list");
+const policyEmpty = document.getElementById("policy-empty");
+const floorPlanPlaceholder = document.getElementById("floor-plan-placeholder");
+const floorPlanFigure = document.getElementById("floor-plan-figure");
+const floorPlanImage = document.getElementById("floor-plan-image");
+const floorPlanCaption = document.getElementById("floor-plan-caption");
 
 const userInput = document.getElementById("user-id");
 const dateInput = document.getElementById("reservation-date");
@@ -19,6 +25,7 @@ const state = {
   floors: [],
   desks: [],
   availability: new Map(),
+  policies: [],
 };
 
 const today = new Date().toISOString().slice(0, 10);
@@ -84,6 +91,7 @@ async function loadFloors(officeId) {
   floorSelect.innerHTML = "<option value=\"\">Выберите этаж</option>";
   floorSelect.disabled = true;
   desksContainer.innerHTML = '<div class="empty">Выберите этаж для отображения мест.</div>';
+  resetFloorPlan("Выберите этаж для отображения плана.");
   if (!officeId) {
     return;
   }
@@ -98,6 +106,48 @@ async function loadFloors(officeId) {
     floorSelect.disabled = false;
   } catch (error) {
     addMessage(`Не удалось загрузить этажи: ${error.message}`, "error");
+  }
+}
+
+async function loadPolicies(officeId) {
+  policyList.classList.add("hidden");
+  policyEmpty.textContent = "Выберите офис, чтобы увидеть правила бронирования.";
+  policyEmpty.classList.remove("hidden");
+  if (!officeId) {
+    return;
+  }
+  try {
+    state.policies = await apiRequest(`/policies?office_id=${officeId}`);
+    renderPolicies();
+  } catch (error) {
+    policyEmpty.textContent = `Не удалось загрузить правила: ${error.message}`;
+  }
+}
+
+function renderPolicies() {
+  policyList.innerHTML = "";
+  if (!state.policies.length) {
+    policyEmpty.textContent = "Для выбранного офиса пока не задано правил бронирования.";
+    policyEmpty.classList.remove("hidden");
+    policyList.classList.add("hidden");
+    return;
+  }
+  policyEmpty.classList.add("hidden");
+  policyList.classList.remove("hidden");
+  for (const policy of state.policies) {
+    const card = document.createElement("article");
+    card.className = "policy-card";
+    const title = document.createElement("h3");
+    title.textContent = policy.name;
+    const details = document.createElement("div");
+    details.className = "policy-details";
+    details.innerHTML = `
+      <div>Бронирование заранее: от ${policy.min_days_ahead} до ${policy.max_days_ahead} дней.</div>
+      <div>Длительность: от ${policy.min_duration_minutes} до ${policy.max_duration_minutes} минут.</div>
+      <div>Окно no-show: ${policy.no_show_timeout_minutes} минут.</div>
+    `;
+    card.append(title, details);
+    policyList.append(card);
   }
 }
 
@@ -151,6 +201,23 @@ async function refreshAvailability() {
   });
   await Promise.all(tasks);
   renderDesks();
+}
+
+function resetFloorPlan(message) {
+  floorPlanFigure.classList.add("hidden");
+  floorPlanPlaceholder.textContent = message;
+  floorPlanPlaceholder.classList.remove("hidden");
+}
+
+function renderFloorPlan(floor) {
+  if (!floor || !floor.plan_url) {
+    resetFloorPlan("План этажа не загружен.");
+    return;
+  }
+  floorPlanImage.src = floor.plan_url;
+  floorPlanCaption.textContent = `План: ${floor.name}`;
+  floorPlanPlaceholder.classList.add("hidden");
+  floorPlanFigure.classList.remove("hidden");
 }
 
 function renderDesks() {
@@ -210,10 +277,14 @@ async function reserveDesk(deskId) {
 
 officeSelect.addEventListener("change", (event) => {
   loadFloors(event.target.value);
+  loadPolicies(event.target.value);
 });
 
 floorSelect.addEventListener("change", (event) => {
-  loadDesks(event.target.value);
+  const floorId = event.target.value;
+  loadDesks(floorId);
+  const selectedFloor = state.floors.find((floor) => String(floor.id) === String(floorId));
+  renderFloorPlan(selectedFloor);
 });
 
 refreshButton.addEventListener("click", () => {
