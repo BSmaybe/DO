@@ -41,6 +41,26 @@ class Storage:
     def list_offices(self) -> List[schemas.Office]:
         return list(self.offices.values())
 
+    def update_office(self, office_id: int, payload: schemas.OfficeUpdate) -> schemas.Office:
+        with self.lock:
+            office = self.offices.get(office_id)
+            if office is None:
+                raise KeyError("office")
+            update_data = payload.model_dump(exclude_unset=True)
+            if not update_data:
+                return office
+            office = office.model_copy(update=update_data)
+            self.offices[office_id] = office
+            return office
+
+    def delete_office(self, office_id: int) -> None:
+        with self.lock:
+            if office_id not in self.offices:
+                raise KeyError("office")
+            if any(floor.office_id == office_id for floor in self.floors.values()):
+                raise ValueError("Office has floors")
+            del self.offices[office_id]
+
     def create_floor(self, payload: schemas.FloorCreate) -> schemas.Floor:
         with self.lock:
             if payload.office_id not in self.offices:
@@ -56,6 +76,26 @@ class Storage:
             return floors
         return [floor for floor in floors if floor.office_id == office_id]
 
+    def update_floor(self, floor_id: int, payload: schemas.FloorUpdate) -> schemas.Floor:
+        with self.lock:
+            floor = self.floors.get(floor_id)
+            if floor is None:
+                raise KeyError("floor")
+            update_data = payload.model_dump(exclude_unset=True)
+            if not update_data:
+                return floor
+            floor = floor.model_copy(update=update_data)
+            self.floors[floor_id] = floor
+            return floor
+
+    def delete_floor(self, floor_id: int) -> None:
+        with self.lock:
+            if floor_id not in self.floors:
+                raise KeyError("floor")
+            if any(desk.floor_id == floor_id for desk in self.desks.values()):
+                raise ValueError("Floor has desks")
+            del self.floors[floor_id]
+
     def create_desk(self, payload: schemas.DeskCreate) -> schemas.Desk:
         with self.lock:
             if payload.floor_id not in self.floors:
@@ -70,6 +110,27 @@ class Storage:
         if floor_id is None:
             return desks
         return [desk for desk in desks if desk.floor_id == floor_id]
+
+    def update_desk(self, desk_id: int, payload: schemas.DeskUpdate) -> schemas.Desk:
+        with self.lock:
+            desk = self.desks.get(desk_id)
+            if desk is None:
+                raise KeyError("desk")
+            update_data = payload.model_dump(exclude_unset=True)
+            if not update_data:
+                return desk
+            desk = desk.model_copy(update=update_data)
+            self.desks[desk_id] = desk
+            return desk
+
+    def delete_desk(self, desk_id: int) -> None:
+        with self.lock:
+            if desk_id not in self.desks:
+                raise KeyError("desk")
+            if any(res.desk_id == desk_id for res in self.reservations.values()):
+                raise ValueError("Desk has reservations")
+            del self.desks[desk_id]
+            self.reservations_by_desk.pop(desk_id, None)
 
     def get_desk(self, desk_id: int) -> schemas.Desk:
         desk = self.desks.get(desk_id)

@@ -30,6 +30,17 @@ class Office(OfficeBase):
     id: PositiveInt
 
 
+class OfficeUpdate(BaseModel):
+    name: Optional[str] = Field(None, min_length=1, max_length=200)
+    address: Optional[str] = Field(None, max_length=300)
+
+    def model_post_init(self, __context: object) -> None:
+        if self.name is not None:
+            self.name = _strip(self.name) or ""
+        if self.address is not None:
+            self.address = _strip(self.address)
+
+
 class FloorBase(BaseModel):
     office_id: PositiveInt
     name: str = Field(..., min_length=1, max_length=120)
@@ -44,6 +55,14 @@ class FloorCreate(FloorBase):
 
 class Floor(FloorBase):
     id: PositiveInt
+
+
+class FloorUpdate(BaseModel):
+    name: Optional[str] = Field(None, min_length=1, max_length=120)
+
+    def model_post_init(self, __context: object) -> None:
+        if self.name is not None:
+            self.name = _strip(self.name) or ""
 
 
 class DeskBase(BaseModel):
@@ -64,6 +83,18 @@ class DeskCreate(DeskBase):
 
 class Desk(DeskBase):
     id: PositiveInt
+
+
+class DeskUpdate(BaseModel):
+    label: Optional[str] = Field(None, min_length=1, max_length=40)
+    type: Optional[str] = Field(None, pattern="^(flex|fixed)$")
+    assigned_to: Optional[str] = Field(None, max_length=120)
+
+    def model_post_init(self, __context: object) -> None:
+        if self.label is not None:
+            self.label = _strip(self.label) or ""
+        if self.assigned_to is not None:
+            self.assigned_to = _strip(self.assigned_to)
 
 
 class ReservationBase(BaseModel):
