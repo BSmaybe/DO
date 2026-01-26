@@ -4,12 +4,20 @@ from datetime import date, time
 from typing import Optional
 
 from fastapi import Depends, FastAPI, Header, HTTPException, Query, status
+from fastapi.middleware.cors import CORSMiddleware
 
 from . import schemas
 from .storage import Storage
 
 app = FastAPI(title="Desk Booking API", version="0.1.0")
 store = Storage()
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=["*"],
+    allow_credentials=True,
+    allow_methods=["*"],
+    allow_headers=["*"],
+)
 
 
 def require_admin(x_role: Optional[str] = Header(default=None)) -> None:

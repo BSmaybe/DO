@@ -11,6 +11,8 @@ pip install -r requirements.txt
 uvicorn app.main:app --reload
 ```
 
+API разрешает CORS для локальной разработки фронтенда.
+
 ## Роли
 
 - Для операций создания офисов/этажей/мест требуется заголовок `X-Role: admin`.
