@@ -1,0 +1,95 @@
+from __future__ import annotations
+
+from datetime import date, time
+from typing import Optional
+
+from pydantic import BaseModel, Field, PositiveInt
+
+
+def _strip(value: Optional[str]) -> Optional[str]:
+    if value is None:
+        return value
+    return value.strip()
+
+
+class OfficeBase(BaseModel):
+    name: str = Field(..., min_length=1, max_length=200)
+    address: Optional[str] = Field(None, max_length=300)
+
+    def model_post_init(self, __context: object) -> None:
+        self.name = _strip(self.name) or ""
+        if self.address is not None:
+            self.address = _strip(self.address)
+
+
+class OfficeCreate(OfficeBase):
+    pass
+
+
+class Office(OfficeBase):
+    id: PositiveInt
+
+
+class FloorBase(BaseModel):
+    office_id: PositiveInt
+    name: str = Field(..., min_length=1, max_length=120)
+
+    def model_post_init(self, __context: object) -> None:
+        self.name = _strip(self.name) or ""
+
+
+class FloorCreate(FloorBase):
+    pass
+
+
+class Floor(FloorBase):
+    id: PositiveInt
+
+
+class DeskBase(BaseModel):
+    floor_id: PositiveInt
+    label: str = Field(..., min_length=1, max_length=40)
+    type: str = Field("flex", pattern="^(flex|fixed)$")
+    assigned_to: Optional[str] = Field(None, max_length=120)
+
+    def model_post_init(self, __context: object) -> None:
+        self.label = _strip(self.label) or ""
+        if self.assigned_to is not None:
+            self.assigned_to = _strip(self.assigned_to)
+
+
+class DeskCreate(DeskBase):
+    pass
+
+
+class Desk(DeskBase):
+    id: PositiveInt
+
+
+class ReservationBase(BaseModel):
+    desk_id: PositiveInt
+    user_id: str = Field(..., min_length=1, max_length=120)
+    reservation_date: date
+    start_time: time
+    end_time: time
+
+    def model_post_init(self, __context: object) -> None:
+        self.user_id = _strip(self.user_id) or ""
+
+
+class ReservationCreate(ReservationBase):
+    pass
+
+
+class Reservation(ReservationBase):
+    id: PositiveInt
+    status: str = Field("active", pattern="^(active|cancelled)$")
+
+
+class AvailabilityResponse(BaseModel):
+    available: bool
+    reason: Optional[str] = None
+
+
+class Message(BaseModel):
+    message: str

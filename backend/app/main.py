@@ -1,0 +1,120 @@
+from __future__ import annotations
+
+from datetime import date, time
+from typing import Optional
+
+from fastapi import Depends, FastAPI, Header, HTTPException, Query, status
+
+from . import schemas
+from .storage import Storage
+
+app = FastAPI(title="Desk Booking API", version="0.1.0")
+store = Storage()
+
+
+def require_admin(x_role: Optional[str] = Header(default=None)) -> None:
+    if x_role != "admin":
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Admin role required",
+        )
+
+
+@app.get("/health", response_model=schemas.Message)
+async def health() -> schemas.Message:
+    return schemas.Message(message="ok")
+
+
+@app.get("/offices", response_model=list[schemas.Office])
+async def list_offices() -> list[schemas.Office]:
+    return store.list_offices()
+
+
+@app.post(
+    "/offices",
+    response_model=schemas.Office,
+    status_code=status.HTTP_201_CREATED,
+    dependencies=[Depends(require_admin)],
+)
+async def create_office(payload: schemas.OfficeCreate) -> schemas.Office:
+    return store.create_office(payload)
+
+
+@app.get("/floors", response_model=list[schemas.Floor])
+async def list_floors(office_id: Optional[int] = Query(default=None)) -> list[schemas.Floor]:
+    return store.list_floors(office_id)
+
+
+@app.post(
+    "/floors",
+    response_model=schemas.Floor,
+    status_code=status.HTTP_201_CREATED,
+    dependencies=[Depends(require_admin)],
+)
+async def create_floor(payload: schemas.FloorCreate) -> schemas.Floor:
+    try:
+        return store.create_floor(payload)
+    except KeyError:
+        raise HTTPException(status_code=404, detail="Office not found")
+
+
+@app.get("/desks", response_model=list[schemas.Desk])
+async def list_desks(floor_id: Optional[int] = Query(default=None)) -> list[schemas.Desk]:
+    return store.list_desks(floor_id)
+
+
+@app.post(
+    "/desks",
+    response_model=schemas.Desk,
+    status_code=status.HTTP_201_CREATED,
+    dependencies=[Depends(require_admin)],
+)
+async def create_desk(payload: schemas.DeskCreate) -> schemas.Desk:
+    try:
+        return store.create_desk(payload)
+    except KeyError:
+        raise HTTPException(status_code=404, detail="Floor not found")
+
+
+@app.get("/availability", response_model=schemas.AvailabilityResponse)
+async def check_availability(
+    desk_id: int = Query(..., gt=0),
+    reservation_date: date = Query(...),
+    start_time: time = Query(...),
+    end_time: time = Query(...),
+    user_id: Optional[str] = Query(default=None),
+) -> schemas.AvailabilityResponse:
+    if start_time >= end_time:
+        raise HTTPException(status_code=400, detail="Start time must be before end time")
+    try:
+        return store.check_availability(desk_id, reservation_date, start_time, end_time, user_id)
+    except KeyError:
+        raise HTTPException(status_code=404, detail="Desk not found")
+
+
+@app.get("/reservations", response_model=list[schemas.Reservation])
+async def list_reservations(
+    desk_id: Optional[int] = Query(default=None),
+    reservation_date: Optional[date] = Query(default=None),
+) -> list[schemas.Reservation]:
+    return store.list_reservations(desk_id, reservation_date)
+
+
+@app.post("/reservations", response_model=schemas.Reservation, status_code=status.HTTP_201_CREATED)
+async def create_reservation(payload: schemas.ReservationCreate) -> schemas.Reservation:
+    if payload.start_time >= payload.end_time:
+        raise HTTPException(status_code=400, detail="Start time must be before end time")
+    try:
+        return store.create_reservation(payload)
+    except KeyError:
+        raise HTTPException(status_code=404, detail="Desk not found")
+    except ValueError as exc:
+        raise HTTPException(status_code=409, detail=str(exc))
+
+
+@app.post("/reservations/{reservation_id}/cancel", response_model=schemas.Reservation)
+async def cancel_reservation(reservation_id: int) -> schemas.Reservation:
+    try:
+        return store.cancel_reservation(reservation_id)
+    except KeyError:
+        raise HTTPException(status_code=404, detail="Reservation not found")
