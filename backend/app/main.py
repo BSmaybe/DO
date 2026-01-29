@@ -1,16 +1,24 @@
 from __future__ import annotations
 
 from datetime import date, time
+from pathlib import Path
+import shutil
+import uuid
 from typing import Optional
 
-from fastapi import Depends, FastAPI, Header, HTTPException, Query, status
+from fastapi import Depends, FastAPI, File, Header, HTTPException, Query, Request, UploadFile, status
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.staticfiles import StaticFiles
 
 from . import schemas
 from .storage import Storage
 
 app = FastAPI(title="Desk Booking API", version="0.1.0")
 store = Storage()
+UPLOAD_DIR = Path(__file__).resolve().parent / "uploads"
+UPLOAD_DIR.mkdir(parents=True, exist_ok=True)
+
+app.mount("/static", StaticFiles(directory=UPLOAD_DIR), name="static")
 app.add_middleware(
     CORSMiddleware,
     allow_origins=["*"],
@@ -116,6 +124,32 @@ async def delete_floor(floor_id: int) -> None:
         raise HTTPException(status_code=404, detail="Floor not found")
     except ValueError as exc:
         raise HTTPException(status_code=409, detail=str(exc))
+
+
+@app.post(
+    "/floors/{floor_id}/plan",
+    response_model=schemas.Floor,
+    dependencies=[Depends(require_admin)],
+)
+async def upload_floor_plan(
+    floor_id: int,
+    request: Request,
+    file: UploadFile = File(...),
+) -> schemas.Floor:
+    if file.content_type not in {"image/png", "image/x-png"}:
+        raise HTTPException(status_code=400, detail="Only PNG files are supported")
+    extension = Path(file.filename or "").suffix.lower()
+    if extension and extension != ".png":
+        raise HTTPException(status_code=400, detail="Only PNG files are supported")
+    filename = f"floor_{floor_id}_{uuid.uuid4().hex}.png"
+    destination = UPLOAD_DIR / filename
+    with destination.open("wb") as buffer:
+        shutil.copyfileobj(file.file, buffer)
+    plan_url = f"{request.base_url}static/{filename}"
+    try:
+        return store.update_floor(floor_id, schemas.FloorUpdate(plan_url=plan_url))
+    except KeyError:
+        raise HTTPException(status_code=404, detail="Floor not found")
 
 
 @app.get("/desks", response_model=list[schemas.Desk])

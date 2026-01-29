@@ -77,6 +77,8 @@ class DeskBase(BaseModel):
     type: str = Field("flex", pattern="^(flex|fixed)$")
     assigned_to: Optional[str] = Field(None, max_length=120)
     zone: Optional[str] = Field(None, max_length=120)
+    position_x: Optional[float] = Field(None, ge=0, le=1)
+    position_y: Optional[float] = Field(None, ge=0, le=1)
 
     def model_post_init(self, __context: object) -> None:
         self.label = _strip(self.label) or ""
@@ -99,6 +101,8 @@ class DeskUpdate(BaseModel):
     type: Optional[str] = Field(None, pattern="^(flex|fixed)$")
     assigned_to: Optional[str] = Field(None, max_length=120)
     zone: Optional[str] = Field(None, max_length=120)
+    position_x: Optional[float] = Field(None, ge=0, le=1)
+    position_y: Optional[float] = Field(None, ge=0, le=1)
 
     def model_post_init(self, __context: object) -> None:
         if self.label is not None:
