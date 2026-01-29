@@ -12,6 +12,27 @@ const floorPlanPlaceholder = document.getElementById("floor-plan-placeholder");
 const floorPlanFigure = document.getElementById("floor-plan-figure");
 const floorPlanImage = document.getElementById("floor-plan-image");
 const floorPlanCaption = document.getElementById("floor-plan-caption");
+const floorPlanOverlay = document.getElementById("floor-plan-overlay");
+
+const adminToggle = document.getElementById("admin-toggle");
+const officeForm = document.getElementById("office-form");
+const officeNameInput = document.getElementById("office-name");
+const officeAddressInput = document.getElementById("office-address");
+const floorForm = document.getElementById("floor-form");
+const floorNameInput = document.getElementById("floor-name");
+const planFileInput = document.getElementById("plan-file");
+const uploadPlanButton = document.getElementById("upload-plan");
+const planStatus = document.getElementById("plan-status");
+const adminPlanPlaceholder = document.getElementById("admin-plan-placeholder");
+const adminPlanCanvas = document.getElementById("admin-plan-canvas");
+const adminPlanImage = document.getElementById("admin-plan-image");
+const adminPlanOverlay = document.getElementById("admin-plan-overlay");
+const deskLabelInput = document.getElementById("desk-label");
+const deskTypeSelect = document.getElementById("desk-type");
+const deskAssignedInput = document.getElementById("desk-assigned");
+const deskZoneInput = document.getElementById("desk-zone");
+const deskHelp = document.getElementById("desk-help");
+const adminDesksList = document.getElementById("admin-desks");
 
 const userInput = document.getElementById("user-id");
 const dateInput = document.getElementById("reservation-date");
@@ -46,11 +67,18 @@ function setApiStatus(ok) {
 }
 
 async function apiRequest(path, options = {}) {
+  const headers = {
+    ...(options.headers || {}),
+  };
+  if (!(options.body instanceof FormData)) {
+    headers["Content-Type"] = "application/json";
+  }
+  if (options.admin) {
+    headers["X-Role"] = "admin";
+  }
   const response = await fetch(`${API_BASE_URL}${path}`, {
-    headers: {
-      "Content-Type": "application/json",
-    },
     ...options,
+    headers,
   });
   if (!response.ok) {
     const detail = await response.json().catch(() => ({}));
@@ -92,6 +120,7 @@ async function loadFloors(officeId) {
   floorSelect.disabled = true;
   desksContainer.innerHTML = '<div class="empty">Выберите этаж для отображения мест.</div>';
   resetFloorPlan("Выберите этаж для отображения плана.");
+  resetAdminPlan("Выберите этаж для редактирования.");
   if (!officeId) {
     return;
   }
@@ -207,6 +236,14 @@ function resetFloorPlan(message) {
   floorPlanFigure.classList.add("hidden");
   floorPlanPlaceholder.textContent = message;
   floorPlanPlaceholder.classList.remove("hidden");
+  floorPlanOverlay.innerHTML = "";
+}
+
+function resetAdminPlan(message) {
+  adminPlanCanvas.classList.add("hidden");
+  adminPlanPlaceholder.textContent = message;
+  adminPlanPlaceholder.classList.remove("hidden");
+  adminPlanOverlay.innerHTML = "";
 }
 
 function renderFloorPlan(floor) {
@@ -218,12 +255,100 @@ function renderFloorPlan(floor) {
   floorPlanCaption.textContent = `План: ${floor.name}`;
   floorPlanPlaceholder.classList.add("hidden");
   floorPlanFigure.classList.remove("hidden");
+  renderPlanMarkers(floorPlanOverlay, state.desks);
+}
+
+function renderPlanMarkers(container, desks) {
+  if (!container) {
+    return;
+  }
+  container.innerHTML = "";
+  desks
+    .filter((desk) => typeof desk.position_x === "number" && typeof desk.position_y === "number")
+    .forEach((desk) => {
+      const marker = document.createElement("div");
+      marker.className = "plan-marker";
+      marker.style.left = `${desk.position_x * 100}%`;
+      marker.style.top = `${desk.position_y * 100}%`;
+      marker.title = desk.label;
+      marker.textContent = desk.label.slice(0, 2).toUpperCase();
+      container.append(marker);
+    });
+}
+
+function renderAdminPlan(floor) {
+  if (!floor || !floor.plan_url) {
+    resetAdminPlan("План не загружен. Загрузите PNG, чтобы начать расстановку.");
+    return;
+  }
+  adminPlanImage.src = floor.plan_url;
+  adminPlanPlaceholder.classList.add("hidden");
+  adminPlanCanvas.classList.remove("hidden");
+  renderPlanMarkers(adminPlanOverlay, state.desks);
+}
+
+function renderAdminDeskList() {
+  adminDesksList.innerHTML = "";
+  if (!state.desks.length) {
+    adminDesksList.innerHTML = '<div class="empty">Рабочие места еще не добавлены.</div>';
+    return;
+  }
+  state.desks.forEach((desk) => {
+    const item = document.createElement("div");
+    item.className = "admin-desk-item";
+    const label = document.createElement("span");
+    label.textContent = desk.label;
+    const meta = document.createElement("span");
+    meta.textContent = `${desk.type === "fixed" ? "Закрепл." : "Гибкое"} · ${desk.zone || "без зоны"}`;
+    item.append(label, meta);
+    adminDesksList.append(item);
+  });
+}
+
+function requireAdminMode() {
+  if (!adminToggle.checked) {
+    addMessage("Включите режим администратора, чтобы выполнять действия.", "error");
+    return false;
+  }
+  return true;
+}
+
+function getSelectedOfficeId() {
+  return officeSelect.value ? Number(officeSelect.value) : null;
+}
+
+function getSelectedFloorId() {
+  return floorSelect.value ? Number(floorSelect.value) : null;
+}
+
+function validateDeskPayload() {
+  const label = deskLabelInput.value.trim();
+  const type = deskTypeSelect.value;
+  const assigned = deskAssignedInput.value.trim();
+  const zone = deskZoneInput.value.trim();
+  if (!label) {
+    addMessage("Укажите название места.", "error");
+    return null;
+  }
+  if (type === "fixed" && !assigned) {
+    addMessage("Для закрепленного места укажите сотрудника.", "error");
+    return null;
+  }
+  return {
+    label,
+    type,
+    assigned_to: assigned || null,
+    zone: zone || null,
+  };
 }
 
 function renderDesks() {
   desksContainer.innerHTML = "";
   if (!state.desks.length) {
     desksContainer.innerHTML = '<div class="empty">На этом этаже пока нет мест.</div>';
+    renderPlanMarkers(floorPlanOverlay, []);
+    renderPlanMarkers(adminPlanOverlay, []);
+    renderAdminDeskList();
     return;
   }
   for (const desk of state.desks) {
@@ -249,6 +374,9 @@ function renderDesks() {
 
     desksContainer.append(fragment);
   }
+  renderPlanMarkers(floorPlanOverlay, state.desks);
+  renderPlanMarkers(adminPlanOverlay, state.desks);
+  renderAdminDeskList();
 }
 
 async function reserveDesk(deskId) {
@@ -285,10 +413,151 @@ floorSelect.addEventListener("change", (event) => {
   loadDesks(floorId);
   const selectedFloor = state.floors.find((floor) => String(floor.id) === String(floorId));
   renderFloorPlan(selectedFloor);
+  renderAdminPlan(selectedFloor);
 });
 
 refreshButton.addEventListener("click", () => {
   refreshAvailability();
+});
+
+officeForm.addEventListener("submit", async (event) => {
+  event.preventDefault();
+  if (!requireAdminMode()) {
+    return;
+  }
+  const name = officeNameInput.value.trim();
+  if (!name) {
+    addMessage("Введите название офиса.", "error");
+    return;
+  }
+  try {
+    await apiRequest("/offices", {
+      method: "POST",
+      body: JSON.stringify({
+        name,
+        address: officeAddressInput.value.trim() || null,
+      }),
+      admin: true,
+    });
+    officeNameInput.value = "";
+    officeAddressInput.value = "";
+    addMessage("Офис успешно создан.", "success");
+    await loadOffices();
+  } catch (error) {
+    addMessage(`Не удалось создать офис: ${error.message}`, "error");
+  }
+});
+
+floorForm.addEventListener("submit", async (event) => {
+  event.preventDefault();
+  if (!requireAdminMode()) {
+    return;
+  }
+  const officeId = getSelectedOfficeId();
+  if (!officeId) {
+    addMessage("Выберите офис перед добавлением этажа.", "error");
+    return;
+  }
+  const name = floorNameInput.value.trim();
+  if (!name) {
+    addMessage("Введите название этажа.", "error");
+    return;
+  }
+  try {
+    await apiRequest("/floors", {
+      method: "POST",
+      body: JSON.stringify({
+        office_id: officeId,
+        name,
+      }),
+      admin: true,
+    });
+    floorNameInput.value = "";
+    addMessage("Этаж добавлен.", "success");
+    await loadFloors(officeId);
+  } catch (error) {
+    addMessage(`Не удалось создать этаж: ${error.message}`, "error");
+  }
+});
+
+planFileInput.addEventListener("change", () => {
+  const file = planFileInput.files?.[0];
+  planStatus.textContent = file ? `Выбран файл: ${file.name}` : "План не выбран.";
+});
+
+uploadPlanButton.addEventListener("click", async () => {
+  if (!requireAdminMode()) {
+    return;
+  }
+  const floorId = getSelectedFloorId();
+  if (!floorId) {
+    addMessage("Выберите этаж для загрузки плана.", "error");
+    return;
+  }
+  const file = planFileInput.files?.[0];
+  if (!file) {
+    addMessage("Выберите PNG файл для загрузки.", "error");
+    return;
+  }
+  const formData = new FormData();
+  formData.append("file", file);
+  try {
+    const updatedFloor = await apiRequest(`/floors/${floorId}/plan`, {
+      method: "POST",
+      body: formData,
+      admin: true,
+    });
+    addMessage("План успешно загружен.", "success");
+    await loadFloors(updatedFloor.office_id);
+    floorSelect.value = String(updatedFloor.id);
+    renderFloorPlan(updatedFloor);
+    renderAdminPlan(updatedFloor);
+  } catch (error) {
+    addMessage(`Не удалось загрузить план: ${error.message}`, "error");
+  }
+});
+
+adminPlanOverlay.addEventListener("click", async (event) => {
+  if (!requireAdminMode()) {
+    return;
+  }
+  const floorId = getSelectedFloorId();
+  if (!floorId) {
+    addMessage("Выберите этаж для редактирования.", "error");
+    return;
+  }
+  const deskPayload = validateDeskPayload();
+  if (!deskPayload) {
+    return;
+  }
+  const rect = adminPlanOverlay.getBoundingClientRect();
+  const positionX = (event.clientX - rect.left) / rect.width;
+  const positionY = (event.clientY - rect.top) / rect.height;
+  try {
+    await apiRequest("/desks", {
+      method: "POST",
+      body: JSON.stringify({
+        floor_id: floorId,
+        position_x: positionX,
+        position_y: positionY,
+        ...deskPayload,
+      }),
+      admin: true,
+    });
+    addMessage("Рабочее место добавлено.", "success");
+    deskLabelInput.value = "";
+    deskAssignedInput.value = "";
+    deskZoneInput.value = "";
+    await loadDesks(floorId);
+  } catch (error) {
+    addMessage(`Не удалось добавить место: ${error.message}`, "error");
+  }
+});
+
+adminToggle.addEventListener("change", () => {
+  deskHelp.textContent = adminToggle.checked
+    ? "Заполните параметры и кликните по плану, чтобы сохранить место."
+    : "Режим администратора выключен.";
 });
 
 checkApi();
