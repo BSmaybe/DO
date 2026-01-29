@@ -80,6 +80,7 @@ async def delete_office(office_id: int) -> None:
         raise HTTPException(status_code=404, detail="Office not found")
     except ValueError as exc:
         raise HTTPException(status_code=409, detail=str(exc))
+    return None
 
 
 @app.get("/floors", response_model=list[schemas.Floor])
@@ -124,6 +125,7 @@ async def delete_floor(floor_id: int) -> None:
         raise HTTPException(status_code=404, detail="Floor not found")
     except ValueError as exc:
         raise HTTPException(status_code=409, detail=str(exc))
+    return None
 
 
 @app.post(
@@ -198,6 +200,7 @@ async def delete_desk(desk_id: int) -> None:
         raise HTTPException(status_code=404, detail="Desk not found")
     except ValueError as exc:
         raise HTTPException(status_code=409, detail=str(exc))
+    return None
 
 
 @app.get("/availability", response_model=schemas.AvailabilityResponse)
@@ -290,3 +293,4 @@ async def delete_policy(policy_id: int) -> None:
         store.delete_policy(policy_id)
     except KeyError:
         raise HTTPException(status_code=404, detail="Policy not found")
+    return None
